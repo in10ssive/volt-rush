@@ -1,0 +1,44 @@
+name: Deploy Volt Rush to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Prepare and validate static site
+        run: |
+          if [ ! -f src/main.js ]; then
+            unzip -t volt-rush-package.zip
+            unzip -q volt-rush-package.zip
+          fi
+          test -f public/index.html
+          test -f src/main.js
+          mkdir -p public/src
+          cp -a src/. public/src/
+          test -f public/src/main.js
+          find public -name '*.js' -print0 | xargs -0 -n1 node --check
+          touch public/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
